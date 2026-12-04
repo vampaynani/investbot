@@ -31,11 +31,11 @@ Portfolio and ticker records are local project data. `.investor_portfolio/` is i
 
 | Command | Purpose |
 | --- | --- |
-| `/investor-today` | Reviews positions in `.investor_portfolio/positions.json` and checks the related ticker evaluations for age and data currency. |
+| `/investor-today` | Quickly scans portfolio positions first, then other tickers evaluated before, to spot material changes and candidates for a full review. |
 | `/investor-portfolio` | Creates or updates the local portfolio snapshot from information you provide, then fetches quotes and recalculates weights. |
 | `/investor-opportunities` | Prioritizes candidates from recognized brokerage picks and supported ticker, sector, theme, firm, or list inputs. It does not make a final Buy recommendation. |
 
-Commands do not run background monitoring. No portfolio snapshot means holdings are unknown, not zero. Portfolio context remains separate from a company's fundamental recommendation.
+`/investor-today` prioritizes current holdings and scans up to 20 tickers per run, plus any additional current positions. It is a screening pass, not a new full evaluation. Commands do not run background monitoring. No portfolio snapshot means holdings are unknown, not zero. Portfolio context remains separate from a company's fundamental recommendation.
 
 ## OpenCode configuration
 
