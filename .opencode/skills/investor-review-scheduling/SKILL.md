@@ -1,5 +1,7 @@
+---
 name: investor-review-scheduling
-description: Review scheduling for stock evaluations: event-based dates and provisional cadence.
+description: "Review scheduling for stock evaluations: event-based dates and provisional cadence."
+---
 
 # Calendario de revisión
 

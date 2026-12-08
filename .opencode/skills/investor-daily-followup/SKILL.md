@@ -1,5 +1,7 @@
+---
 name: investor-daily-followup
-description: Quick follow-up for current portfolio positions and previously evaluated tickers, prioritizing holdings and surfacing candidates for a full review.
+description: "Quick follow-up for current portfolio positions and previously evaluated tickers, prioritizing holdings and surfacing candidates for a full review."
+---
 
 # Seguimiento rápido de cartera y tickers consultados
 
