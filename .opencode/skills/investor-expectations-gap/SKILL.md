@@ -1,5 +1,7 @@
+---
 name: investor-expectations-gap
-description: Unified protocol for high-multiple (P/E > 20x) justification and contrarian-thesis review. Reuses existing specialists; does not create a new agent.
+description: "Unified protocol for high-multiple (P/E > 20x) justification and contrarian-thesis review. Reuses existing specialists; does not create a new agent."
+---
 
 # Protocolo de brecha de expectativas (expectations gap)
 

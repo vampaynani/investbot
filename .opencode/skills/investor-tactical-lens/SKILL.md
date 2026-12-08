@@ -1,5 +1,7 @@
+---
 name: investor-tactical-lens
-description: Short-term (1–3 month) entry/exit and FOMO-risk assessment. Optional tactical lens that never changes the 3–5 year profile-based recommendation or the 1–5 fundamental valuation level.
+description: "Short-term (1–3 month) entry/exit and FOMO-risk assessment. Optional tactical lens that never changes the 3–5 year profile-based recommendation or the 1–5 fundamental valuation level."
+---
 
 # Lente táctico (investor-tactical) — uso opcional post-veredicto
 

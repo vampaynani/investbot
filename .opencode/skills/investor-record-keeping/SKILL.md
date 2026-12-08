@@ -1,5 +1,7 @@
+---
 name: investor-record-keeping
-description: Persistent follow-up record for a stock evaluation under .investor_evaluator/<TICKER>.md.
+description: "Persistent follow-up record for a stock evaluation under .investor_evaluator/<TICKER>.md."
+---
 
 # Registro de seguimiento persistente
 

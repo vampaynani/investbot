@@ -1,6 +1,6 @@
 # Investbot
 
-Investbot is an OpenCode configuration for evidence-based stock research and portfolio reviews. It combines focused research agents, slash commands, reusable skills, and a local Go calculator. The tools organize analysis; they do not provide financial advice or place trades.
+Investbot is an OpenCode and Claude Code configuration for evidence-based stock research and portfolio reviews. It combines focused research agents, slash commands, reusable skills, and a local Go calculator. The tools organize analysis; they do not provide financial advice or place trades.
 
 ## What it does
 
@@ -14,13 +14,13 @@ Research results depend on the sources and assumptions available for each run. C
 
 ## Requirements
 
-- [OpenCode](https://opencode.ai/) with this repository's configuration available in the project.
+- [OpenCode](https://opencode.ai/) or [Claude Code](https://claude.com/claude-code) with this repository's configuration available in the project.
 - [Go](https://go.dev/dl/) to build and test the scenario calculator.
 - Network access for research and quote retrieval. The calculator itself runs locally.
 
 ## Get started
 
-1. Clone the repository and open it in OpenCode.
+1. Clone the repository and open it in OpenCode or Claude Code.
 2. Use `/investor-today` to review a portfolio snapshot, or ask for an evaluation of a ticker.
 3. Use `/investor-opportunities` to find candidates from brokerage picks and other supported discovery inputs.
 4. Review the result's cited sources, dates, assumptions, and unresolved questions before acting on it.
@@ -52,6 +52,16 @@ Agent, command, and skill definitions live in `.opencode/`.
 | `investor-risk-killer` | Stress-tests the thesis, downside, concentration risk, and invalidation conditions. |
 
 The evaluator keeps facts separate from interpretation, cites sources, and avoids unsupported figures. It reconciles its recommendation with the base-case return, downside, valuation, investor profile, and unresolved thesis tests. Analyst ratings and 12-month consensus targets are separate lenses; any conflict with the longer-term view needs an explanation.
+
+### Claude Code
+
+`.opencode/` is the source of truth. `.claude/` is generated from it by `node scripts/sync-claude.mjs`; re-run the script after changing an agent, command, or skill definition, and commit both directories.
+
+- `.claude/agents/` translates each agent's frontmatter (`permission: deny` becomes `disallowedTools`).
+- `.claude/commands/` makes the main session take on the `investor-evaluator` role and delegate to the specialists, because Claude Code subagents cannot spawn other subagents.
+- `.claude/skills` is a symlink to `.opencode/skills`.
+
+To run a whole session as the evaluator, start it with `claude --agent investor-evaluator`.
 
 ### Skills and report format
 
