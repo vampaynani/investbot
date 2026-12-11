@@ -21,6 +21,21 @@ go run . weights -file ... -write -base USD -fx MXN=0.054                  # mix
 - If any quote is missing, stale, or future-dated, or currencies are mixed without `-base` and an `-fx` rate for each other currency, no weight can be trusted: every `weight_pct` is written as `null`, the output is `status: "unavailable"` with the reasons, and the exit code is 0. A malformed file (unknown field, bad decimal, duplicate listing, unsupported schema) exits 1 and writes nothing.
 - Weights are over the listed positions only; with `coverage: partial` they are not weights of the whole portfolio.
 
+## Time-series momentum (TSMOM)
+
+`investor-metrics tsmom` applies a fixed momentum rule to one asset's price history, used by the `investor-tsmom` agent.
+
+```sh
+go run . tsmom -file prices.csv
+```
+
+- Input: CSV with `Date` (dd/mm/yyyy) and `Close` columns, daily or weekly. Other columns are ignored. `Close` is a positive plain decimal (`.` separator, no thousands separators).
+- Monthly close = last observation of each calendar month. The last month is dropped if its last date is not the last weekday of the month (exchange holidays are not modelled).
+- `R(t) = (Close(t-2) / Close(t-12) - 1) × 100`, `ΔR(t) = R(t) - R(t-1)`. Signal `LARGO` for month t+1 if `ΔR(t) > 5.5`, otherwise `FUERA` (cash); no shorts, no costs, commissions, or taxes.
+- Rule result and buy-and-hold are compounded over the same months that have a next-month close. The current signal is the last complete month's, even without a next month.
+- Arithmetic is exact (rationals), rounded half away from zero to 2 decimals for display only. The threshold test uses the exact value. The output is byte-identical for the same file.
+- Any missing calendar month, fewer than 14 complete months, a bad date, a non-positive close, or a duplicate date stops the run: a missing month gives `status: "unavailable"` with the reasons; malformed input exits 1.
+
 ## Folder convention
 
 ```

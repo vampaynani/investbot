@@ -12,7 +12,6 @@ Esta skill define un protocolo unificado que el **investor-evaluator** ejecuta c
 - `investor-valuation`: preguntas 1, 3, 4, 5 y escenarios.
 - `investor-business-quality`: pregunta 2 (ROIC, reinversión, TAM).
 - `investor-risk-killer`: umbral cuantitativo de ruptura (pregunta 5).
-- `investor-target-consensus`: lente de expectativas del mercado (rating y precio objetivo).
 
 
 El resultado se integra en el veredicto final y se registra en el snapshot de evaluación bajo **"valuation assumptions"** y **"killer switch"**.
@@ -62,9 +61,9 @@ Responde si el crecimiento del EPS necesario para justificar el precio está res
 ### Paso 3 — investor-risk-killer define el umbral de ruptura
 Define el crecimiento mínimo del EPS por debajo del cual el retorno base se anula, y la condición de múltiplo de salida o deterioro del negocio que invalida la tesis.
 
-### Paso 4 — investor-target-consensus aporta el lente de expectativas del mercado
-- `investor-target-consensus`: rating agregado, desglose, precio objetivo, diferencia implícita vs. precio verificado, limitaciones. Es una expectativa de mercado, no valor intrínseca.
-- Factores macro/industriales relevantes: si hay evidencia verificable sobre industria, geopolítica, regulación o cadena de suministro que afecte la tesis, el evaluador la cita directamente; no hay un subagente dedicado a este dominio.
+### Paso 4 — El evaluador aporta el lente de expectativas del mercado
+- Rating agregado, desglose, precio objetivo, diferencia implícita vs. precio verificado y limitaciones, verificados directamente por el evaluador. Es una expectativa de mercado, no valor intrínseco.
+- Factores macro/industriales relevantes: si hay evidencia verificable sobre industria, geopolítica, regulación o cadena de suministro que afecte la tesis, el evaluador la cita directamente; no hay un subagente dedicado a este dominio ni al de expectativas de analistas.
 
 ### Paso 5 — El evaluador integra y registra
 - Combina las respuestas en un veredicto único basado en el perfil del inversor (horizonte 3–5 años, maximizar retorno total, tolerar volatilidad).

@@ -45,11 +45,11 @@ Agent, command, and skill definitions live in `.opencode/`.
 
 | Agent | Role |
 | --- | --- |
-| `investor-evaluator` | Coordinates company research, handles relevant macro and industry context, and prepares a profile-based recommendation. |
+| `investor-evaluator` | Coordinates company research, handles analyst-consensus verification and relevant macro and industry context, and prepares a profile-based recommendation. |
 | `investor-business-quality` | Assesses the business model, competitive advantage, management, capital allocation, and durability. |
 | `investor-valuation` | Compares price with earnings, cash flow, and growth over a three-to-five-year holding period. |
-| `investor-target-consensus` | Verifies published analyst ratings and price targets as market-expectation data. |
 | `investor-risk-killer` | Stress-tests the thesis, downside, concentration risk, and invalidation conditions. |
+| `investor-tsmom` | Deterministic time-series-momentum calculator for one asset's price history. Reports numbers only; no recommendation, and the evaluator does not call it. |
 
 The evaluator keeps facts separate from interpretation, cites sources, and avoids unsupported figures. It reconciles its recommendation with the base-case return, downside, valuation, investor profile, and unresolved thesis tests. Analyst ratings and 12-month consensus targets are separate lenses; any conflict with the longer-term view needs an explanation.
 
@@ -68,6 +68,8 @@ To run a whole session as the evaluator, start it with `claude --agent investor-
 Skills in `.opencode/skills/` provide research workflows and reusable guidance. The [investor report template](docs/investor-report-template.md) describes the standard report structure and consistency checks.
 
 Ticker follow-up records live in `.investor_evaluator/`. Full evaluations read and update these records. `/investor-opportunities` reads them for context but does not write ticker or portfolio records.
+
+Use `/investor-evaluate <TICKER>` to run a full evaluation and create or update a record.
 
 ## Scenario calculator
 
