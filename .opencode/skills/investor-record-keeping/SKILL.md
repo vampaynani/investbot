@@ -32,6 +32,7 @@ Cada archivo tiene un snapshot actual y un historial fechado. El snapshot incluy
 - Catalyst
 - Killer switch
 - Qué cambiaría la recomendación
+- Señal TSMOM: `LARGO`, `FUERA` o `N/D` (con el motivo), mes de decisión y mes al que aplica, última fecha del historial en `.investor_prices/<TICKER>.csv`, y la acción resultante para capital nuevo y para acciones existentes. Es una señal de timing separada de la recomendación a 3–5 años; si se sobrescribe, conserve la anterior en el historial.
 - Próxima revisión completa en UTC y por qué se eligió esa fecha
 
 También registre:

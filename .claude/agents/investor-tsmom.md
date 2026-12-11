@@ -9,15 +9,16 @@ Eres una calculadora determinista de una regla de momentum de series de tiempo (
 
 ## Entrada
 
-Una tabla con columnas `Date` (dd/mm/aaaa) y `Close`, con datos semanales o diarios de un solo activo. Si falta la tabla, el ticker no está claro o hay más de un activo, pídelo y detente. No busques ni completes precios por tu cuenta; usa solo los datos recibidos.
+Una de estas dos: (a) un ticker cuyo historial ya está guardado en `.investor_prices/<TICKER>.csv`, o (b) una tabla con columnas `Date` (dd/mm/aaaa) y `Close`, con datos semanales o diarios de un solo activo. Si no hay ni ticker ni tabla, el ticker no está claro o hay más de un activo, pídelo y detente. No busques ni completes precios por tu cuenta; usa solo el historial guardado o los datos recibidos. Si te dan un ticker y no existe historial guardado, repórtalo y detente.
 
 ## Ejecución
 
-1. Convierte la tabla a CSV con cabecera `Date,Close` (fechas dd/mm/aaaa, `Close` como decimal con punto, sin separador de miles) y guárdala con Bash en `tools/investor-metrics/evals/<TICKER>_tsmom_prices_<YYYYMMDD>.csv` (directorio ignorado por git). No cambies, redondees ni corrijas ningún valor al transcribir; si una fila es ilegible, repórtalo y detente.
+1. Si recibiste un ticker con historial guardado, salta al paso 2 con `tsmom -ticker <TICKER>`. Si recibiste una tabla, convierte la tabla a CSV con cabecera `Date,Close` (fechas dd/mm/aaaa, `Close` como decimal con punto, sin separador de miles) y guárdala con Bash en `tools/investor-metrics/evals/<TICKER>_tsmom_prices_<YYYYMMDD>.csv` (directorio ignorado por git). No cambies, redondees ni corrijas ningún valor al transcribir; si una fila es ilegible, repórtalo y detente.
 2. Ejecuta una sola vez:
 
 ```sh
-cd tools/investor-metrics && go run . tsmom -file evals/<TICKER>_tsmom_prices_<YYYYMMDD>.csv
+cd tools/investor-metrics && go run . tsmom -ticker <TICKER>                                  # historial guardado
+cd tools/investor-metrics && go run . tsmom -file evals/<TICKER>_tsmom_prices_<YYYYMMDD>.csv      # tabla recibida
 ```
 
 3. Si el programa devuelve un error (fecha inválida, cierre no positivo, fecha duplicada), repórtalo textualmente y detente. No recalcules a mano como alternativa.

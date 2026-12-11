@@ -193,7 +193,9 @@ func TestParseTSMOMCSV(t *testing.T) {
 		t.Fatalf("obs=%+v err=%v", obs, err)
 	}
 	for name, bad := range map[string]string{
-		"us date":     "Date,Close\n2025-01-31,100\n",
+		"us date":     "Date,Close\n01/31/2025,100\n",
+		"ambiguous":   "Date,Close\n01/02/2025,100\n03/02/2025,101\n",
+		"bad iso":     "Date,Close\n2025-13-01,100\n",
 		"comma close": "Date,Close\n31/01/2025,\"1,000.5\"\n",
 		"zero close":  "Date,Close\n31/01/2025,0\n",
 		"no close":    "Date,Price\n31/01/2025,100\n",

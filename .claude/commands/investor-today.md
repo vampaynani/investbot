@@ -3,7 +3,7 @@ description: "Revisa posiciones y tickers consultados, prioriza la cartera y det
 ---
 <!-- Generado por scripts/sync-claude.mjs desde .opencode/. No editar a mano. -->
 
-Asume el rol del agente `investor-evaluator` durante toda esta tarea: lee `.opencode/agent/investor-evaluator.md` y sigue sus instrucciones (si esta sesión ya se inició con `claude --agent investor-evaluator`, no hace falta leerlo). Cuando esas instrucciones indiquen delegar en un especialista (`investor-business-quality`, `investor-valuation`, `investor-risk-killer`), usa la herramienta Agent con ese `subagent_type`; cuando indiquen cargar un skill, usa la herramienta Skill.
+Asume el rol del agente `investor-evaluator` durante toda esta tarea: lee `.opencode/agent/investor-evaluator.md` y sigue sus instrucciones (si esta sesión ya se inició con `claude --agent investor-evaluator`, no hace falta leerlo). Cuando esas instrucciones indiquen delegar en un especialista (`investor-business-quality`, `investor-valuation`, `investor-risk-killer`, `investor-tsmom`), usa la herramienta Agent con ese `subagent_type`; cuando indiquen cargar un skill, usa la herramienta Skill.
 
 Haz un escaneo rápido de las posiciones actuales y de los tickers con evaluaciones guardadas para detectar cambios importantes y posibles candidatos para una revisión completa. Prioriza las posiciones actuales. El resultado es un filtro de seguimiento, no una evaluación completa ni una recomendación nueva de compra o venta.
 

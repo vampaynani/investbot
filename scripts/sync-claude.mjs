@@ -102,7 +102,7 @@ for (const f of fs.readdirSync(cmdDir).filter((f) => f.endsWith(".md")).sort()) 
       `\`.opencode/agent/${meta.agent}.md\` y sigue sus instrucciones (si esta sesión ya se inició con ` +
       `\`claude --agent ${meta.agent}\`, no hace falta leerlo). Cuando esas instrucciones indiquen delegar ` +
       `en un especialista (\`investor-business-quality\`, \`investor-valuation\`, ` +
-      `\`investor-risk-killer\`), usa la herramienta Agent con ese \`subagent_type\`; ` +
+      `\`investor-risk-killer\`, \`investor-tsmom\`), usa la herramienta Agent con ese \`subagent_type\`; ` +
       `cuando indiquen cargar un skill, usa la herramienta Skill.\n\n`;
   } else if (meta.agent) {
     preamble = `Delega esta tarea en el subagente \`${meta.agent}\` con la herramienta Agent.\n\n`;

@@ -17,6 +17,12 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "prices" {
+		if err := runPrices(os.Args[2:], os.Stdout); err != nil {
+			fatal(err)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "tsmom" {
 		if err := runTSMOM(os.Args[2:], os.Stdout); err != nil {
 			fatal(err)

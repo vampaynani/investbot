@@ -21,15 +21,35 @@ go run . weights -file ... -write -base USD -fx MXN=0.054                  # mix
 - If any quote is missing, stale, or future-dated, or currencies are mixed without `-base` and an `-fx` rate for each other currency, no weight can be trusted: every `weight_pct` is written as `null`, the output is `status: "unavailable"` with the reasons, and the exit code is 0. A malformed file (unknown field, bad decimal, duplicate listing, unsupported schema) exits 1 and writes nothing.
 - Weights are over the listed positions only; with `coverage: partial` they are not weights of the whole portfolio.
 
+## Stored price histories
+
+`investor-metrics prices` keeps one price history per ticker in `.investor_prices/<TICKER>.csv` (git-ignored), so a CSV export only has to be supplied again when the history needs refreshing.
+
+```sh
+go run . prices -ticker AAPL -file ~/Downloads/aapl.csv     # create or update from a file
+go run . prices -ticker AAPL -file - <<'EOF'                # or paste the values on standard input
+Date	Close
+2026-12-10	341.43
+EOF
+go run . tsmom -ticker AAPL                                   # use the stored history
+```
+
+- Pasted values (`-file -`) are read from standard input. The separator is detected from the first line: tab (what copying a range out of Google Sheets or Excel produces), semicolon, comma, or runs of spaces (a pasted table whose tabs became spaces; the close is the last token and the date, with an optional time, is everything before it). Dates may be unpadded (`1/11/2024`). The header row may be omitted when there are exactly two columns (date, close). Values with a decimal comma or thousands separators (`1.234,56`) are rejected, not guessed.
+- Input CSV: `Date` and `Close` columns; other columns are ignored. Dates may be `dd/mm/yyyy` or ISO `yyyy-mm-dd` (an optional time is dropped). Slash dates that cannot be proven to be dd/mm/yyyy (for example a US-locale `mm/dd/yyyy` export, or a file with no day above 12) are rejected rather than guessed; export dates as `yyyy-mm-dd` to avoid it. `Close` is a positive plain decimal, split-adjusted by the caller.
+- The store is canonical: `Date,Close`, ISO dates ascending, one row per date, closes exactly as supplied. A new file is merged by date: new dates are added, a repeated date with a different close replaces the stored one, and identical rows are left alone. The output lists counts and any changed dates; a changed past close may mean the source re-adjusted history (split or dividend), so review it before trusting the signal.
+- Merging the same file twice is a no-op and does not rewrite the store. A file with a bad row or a duplicate date is rejected and leaves the store untouched.
+- Avoid including an intraday row for the current day when it is also the month's last weekday: it would be taken as that month's close.
+- `-dir` overrides the store directory (default `../../.investor_prices`).
+
 ## Time-series momentum (TSMOM)
 
 `investor-metrics tsmom` applies a fixed momentum rule to one asset's price history, used by the `investor-tsmom` agent.
 
 ```sh
-go run . tsmom -file prices.csv
+go run . tsmom -file prices.csv      # or: tsmom -ticker AAPL for the stored history
 ```
 
-- Input: CSV with `Date` (dd/mm/yyyy) and `Close` columns, daily or weekly. Other columns are ignored. `Close` is a positive plain decimal (`.` separator, no thousands separators).
+- Input: a CSV (or the stored history) with `Date` and `Close` columns, daily or weekly. Other columns are ignored. `Close` is a positive plain decimal (`.` separator, no thousands separators).
 - Monthly close = last observation of each calendar month. The last month is dropped if its last date is not the last weekday of the month (exchange holidays are not modelled).
 - `R(t) = (Close(t-2) / Close(t-12) - 1) × 100`, `ΔR(t) = R(t) - R(t-1)`. Signal `LARGO` for month t+1 if `ΔR(t) > 5.5`, otherwise `FUERA` (cash); no shorts, no costs, commissions, or taxes.
 - Rule result and buy-and-hold are compounded over the same months that have a next-month close. The current signal is the last complete month's, even without a next month.

@@ -14,6 +14,7 @@ Evaluación de **[TICKER]** completada. Veredicto: **[acción]**, calidad [alta/
 - **Escenarios (3y / 5y):** [retorno total y anualizado para pesimista/conservador, base y optimista; ratios de asimetría por horizonte]. Si un resultado no se puede calcular, marca N/D y di por qué.
 - **Consenso (lente separado):** [proveedor, rating, número y desglose de analistas, objetivo, diferencia frente al precio, horizonte, fecha y fuente; aclara que es expectativa de mercado, no valor intrínseco].
 - **Narrativas:** [narrativa general y narrativa experta por separado, evidencia y flag aplicable; marca evidencia insuficiente si corresponde].
+- **Decisión de posición (TSMOM):** [señal `LARGO`/`FUERA`/`N/D`, mes de decisión y mes al que aplica; recomendación fundamental; estado del risk-killer; acción para capital nuevo y para acciones existentes. Solo el risk-killer puede producir una venta fuerte; TSMOM solo decide entrar o quedar fuera].
 - **Killer switch:** [condición verificable que invalidaría la tesis]. **Próxima prueba:** [evento y fecha, si se conocen].
 - **Cartera:** [qué permite afirmar el snapshot sobre posición y concentración, con fecha y cobertura; si falta o es parcial, dilo sin inferir ausencia de posición]. Explica por separado qué implica para acciones existentes y para capital nuevo.
 
@@ -122,6 +123,18 @@ El informe completo de referencia debe seguir el formato detallado siguiente; el
 **Qué cambiaría la recomendación:** [condición verificable para mejorarla y condición para degradarla; no usar solo movimiento de precio sin reevaluar supuestos.]
 
 **Concentración:** [contexto de cartera conocido; si no hay datos, decir que no se pudo evaluar y no inventar una asignación.]
+
+## Decisión de posición (TSMOM)
+
+**Señal TSMOM:** [`LARGO` / `FUERA` / `N/D`] para [mes], decidida con el cierre de [mes] (historial guardado en `.investor_prices/[TICKER].csv`, última fecha [fecha]). Regla de la regla: resultado vs. comprar y mantener solo como contexto.
+
+| Componente | Estado | Papel |
+|---|---|---|
+| TSMOM | [LARGO/FUERA/N/D] | Decide entrar o quedar fuera con capital nuevo |
+| Calidad + valoración | [recomendación fundamental] | Deciden mantener o vender |
+| Risk-killer | [killer switch/umbral: sin activar / activado] | Único que puede producir una venta fuerte |
+
+**Acción:** capital nuevo → [entrar / esperar fuera / evitar]; acciones existentes → [mantener / vender / salir]. TSMOM `FUERA` no vende por sí solo.
 
 ## Consistencia de la recomendación
 

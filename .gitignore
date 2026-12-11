@@ -2,6 +2,7 @@
 .env
 .investor_evaluator/
 .investor_portfolio/
+.investor_prices/
 # investor-metrics: código fuente sí, binario y salidas regenerables no
 tools/investor-metrics/investor-metrics
 tools/investor-metrics/evals/

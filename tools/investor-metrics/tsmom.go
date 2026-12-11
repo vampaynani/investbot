@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -34,6 +35,7 @@ const (
 type Observation struct {
 	Date  time.Time
 	Close *big.Rat
+	Raw   string // close exactly as written in the source, used when storing
 }
 
 // TSMOMReport is the deterministic outcome of one computation.
@@ -263,15 +265,39 @@ func fmtSigned2(r *big.Rat) string {
 // ParseTSMOMCSV reads a Date,Close table. Dates are dd/mm/yyyy. Other
 // columns are ignored. Closes are plain decimals using "." as the separator.
 func ParseTSMOMCSV(in io.Reader) ([]Observation, error) {
-	cr := csv.NewReader(in)
-	cr.FieldsPerRecord = -1
-	cr.TrimLeadingSpace = true
-	records, err := cr.ReadAll()
+	raw, err := io.ReadAll(in)
 	if err != nil {
-		return nil, fmt.Errorf("read csv: %w", err)
+		return nil, fmt.Errorf("read input: %w", err)
+	}
+	var records [][]string
+	if delim := sniffDelimiter(string(raw)); delim == 0 {
+		records, err = splitWhitespaceRows(string(raw))
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		cr := csv.NewReader(bytes.NewReader(raw))
+		cr.Comma = delim
+		cr.FieldsPerRecord = -1
+		cr.TrimLeadingSpace = true
+		records, err = cr.ReadAll()
+		if err != nil {
+			return nil, fmt.Errorf("read csv: %w", err)
+		}
+	}
+	if len(records) == 0 {
+		return nil, errors.New("input is empty")
+	}
+	// A pasted table may have no header: exactly two columns, a date and a price.
+	if h := records[0]; len(h) == 2 {
+		if _, derr := parseObsDate(strings.TrimPrefix(h[0], "\ufeff")); derr == nil {
+			if _, ok := parseDecimal(h[1]); ok {
+				records = append([][]string{{"Date", "Close"}}, records...)
+			}
+		}
 	}
 	if len(records) < 2 {
-		return nil, errors.New("csv needs a header row and at least one data row")
+		return nil, errors.New("input needs a header row and at least one data row")
 	}
 	dateCol, closeCol := -1, -1
 	for i, h := range records[0] {
@@ -291,27 +317,118 @@ func ParseTSMOMCSV(in io.Reader) ([]Observation, error) {
 		if len(rec) <= dateCol || len(rec) <= closeCol {
 			return nil, fmt.Errorf("line %d: missing Date or Close", line)
 		}
-		d, err := time.Parse("02/01/2006", strings.TrimSpace(rec[dateCol]))
+		d, err := parseObsDate(rec[dateCol])
 		if err != nil {
-			return nil, fmt.Errorf("line %d: date %q is not dd/mm/yyyy", line, rec[dateCol])
+			return nil, fmt.Errorf("line %d: date %q is not dd/mm/yyyy or yyyy-mm-dd[ hh:mm[:ss]]", line, rec[dateCol])
 		}
 		c, ok := parseDecimal(rec[closeCol])
 		if !ok || c.Sign() <= 0 {
 			return nil, fmt.Errorf("line %d: close %q is not a positive plain decimal", line, rec[closeCol])
 		}
-		obs = append(obs, Observation{Date: d, Close: c})
+		obs = append(obs, Observation{Date: d, Close: c, Raw: strings.TrimSpace(rec[closeCol])})
+	}
+	if err := checkSlashDates(records[1:], dateCol); err != nil {
+		return nil, err
 	}
 	return obs, nil
 }
 
+// sniffDelimiter picks the field separator from the first line: a table
+// copied out of a spreadsheet is tab-separated; exports use comma or semicolon.
+func sniffDelimiter(s string) rune {
+	line := s
+	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
+		line = s[:i]
+	}
+	switch {
+	case strings.Contains(line, "\t"):
+		return '\t'
+	case strings.Contains(line, ";") && !strings.Contains(line, ","):
+		return ';'
+	case !strings.Contains(line, ",") && strings.ContainsAny(strings.TrimSpace(line), " "):
+		return 0 // columns separated by runs of spaces (a pasted table whose tabs were turned into spaces)
+	}
+	return ','
+}
+
+// splitWhitespaceRows reads rows whose columns are separated by spaces. The
+// close is the last token of the line; everything before it is the date (which
+// may itself contain a space before a time of day).
+func splitWhitespaceRows(s string) ([][]string, error) {
+	var rows [][]string
+	for n, line := range strings.Split(s, "\n") {
+		line = strings.TrimSpace(strings.TrimPrefix(line, "\ufeff"))
+		if line == "" {
+			continue
+		}
+		i := strings.LastIndexAny(line, " \t")
+		if i < 0 {
+			return nil, fmt.Errorf("line %d: expected a date and a close separated by spaces, got %q", n+1, line)
+		}
+		rows = append(rows, []string{strings.TrimSpace(line[:i]), strings.TrimSpace(line[i+1:])})
+	}
+	return rows, nil
+}
+
+// parseObsDate accepts dd/mm/yyyy and ISO yyyy-mm-dd, optionally followed by a
+// time (ignored). The result is the calendar date at 00:00 UTC.
+func parseObsDate(s string) (time.Time, error) {
+	s = strings.TrimSpace(s)
+	for _, layout := range []string{"2/1/2006", "2/1/2006 15:04:05", "2/1/2006 15:04", "2006-01-02", "2006-01-02 15:04:05", "2006-01-02 15:04", "2006-01-02T15:04:05Z"} {
+		if d, err := time.Parse(layout, s); err == nil {
+			return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.UTC), nil
+		}
+	}
+	return time.Time{}, errors.New("unrecognised date")
+}
+
+// checkSlashDates refuses slash dates that cannot be proven to be dd/mm/yyyy:
+// a US-locale export (mm/dd/yyyy) would otherwise be silently misread whenever
+// the day is 12 or less.
+func checkSlashDates(rows [][]string, dateCol int) error {
+	slash, firstOver12 := 0, false
+	for _, rec := range rows {
+		parts := strings.Split(strings.TrimSpace(rec[dateCol]), "/")
+		if len(parts) != 3 {
+			continue
+		}
+		slash++
+		var a, b int
+		fmt.Sscanf(parts[0], "%d", &a)
+		fmt.Sscanf(parts[1], "%d", &b)
+		if b > 12 {
+			return fmt.Errorf("date %q looks like mm/dd/yyyy; export dates as dd/mm/yyyy or yyyy-mm-dd", rec[dateCol])
+		}
+		if a > 12 {
+			firstOver12 = true
+		}
+	}
+	if slash > 0 && !firstOver12 {
+		return errors.New("slash dates are ambiguous (no day above 12 to prove dd/mm/yyyy); export dates as yyyy-mm-dd")
+	}
+	return nil
+}
+
 func runTSMOM(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("tsmom", flag.ContinueOnError)
-	path := fs.String("file", "", "path to a CSV with Date (dd/mm/yyyy) and Close columns for one asset")
+	path := fs.String("file", "", "path to a CSV with Date and Close columns for one asset")
+	ticker := fs.String("ticker", "", "read the stored history for this ticker (see the prices command) instead of -file")
+	dir := fs.String("dir", defaultPricesDir, "directory holding stored price histories")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *path == "" {
-		return errors.New("usage: investor-metrics tsmom -file prices.csv")
+	if (*path == "") == (*ticker == "") {
+		return errors.New("usage: investor-metrics tsmom (-file prices.csv | -ticker AAPL [-dir ../../.investor_prices])")
+	}
+	if *ticker != "" {
+		p, err := storedPricesPath(*dir, *ticker)
+		if err != nil {
+			return err
+		}
+		if _, err := os.Stat(p); err != nil {
+			return fmt.Errorf("no stored price history for %s at %s; load one with: investor-metrics prices -ticker %s -file export.csv", strings.ToUpper(*ticker), p, strings.ToUpper(*ticker))
+		}
+		*path = p
 	}
 	f, err := os.Open(*path)
 	if err != nil {
