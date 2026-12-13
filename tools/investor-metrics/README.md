@@ -56,6 +56,16 @@ go run . tsmom -file prices.csv      # or: tsmom -ticker AAPL for the stored his
 - Arithmetic is exact (rationals), rounded half away from zero to 2 decimals for display only. The threshold test uses the exact value. The output is byte-identical for the same file.
 - Any missing calendar month, fewer than 14 complete months, a bad date, a non-positive close, or a duplicate date stops the run: a missing month gives `status: "unavailable"` with the reasons; malformed input exits 1.
 
+### Barrido de umbral (`tsmom-sweep`)
+
+Herramienta de investigación: repite la regla TSMOM sobre todos los historiales de `.investor_prices/` con una lista de umbrales de ΔR y los separa en entrenamiento y prueba. No cambia el umbral fijo del comando `tsmom`.
+
+```bash
+./investor-metrics tsmom-sweep [-dir ../../.investor_prices] [-thresholds -2,0,1,2,3,4,5,5.5,6,8] [-from 2018-01] [-split 2022-06] [-tickers AAPL,NVDA] [-detail]
+```
+
+Por umbral y periodo (`train` = `-from`..`-split`, `test` = después de `-split`, `all`) reporta: tickers evaluados (≥24 meses de decisión), cuántos tickers la regla supera a comprar y mantener, costo medio de esperar (cierre del siguiente mes `LARGO` / cierre del mes `FUERA` − 1, agrupado; solo busca el `LARGO` dentro del mismo periodo, y los meses `FUERA` sin `LARGO` posterior se cuentan aparte como `censored_waiting_cases`), tickers con costo ≤ 0, exposición media, retorno acumulado medio y mediano, y drawdown máximo medio de regla y buy-and-hold. Sin tickers válidos, los campos dicen `N/D`. Aritmética exacta, redondeo solo al mostrar. Un umbral elegido sobre datos ya vistos tiene sesgo de selección y de supervivencia.
+
 ## Folder convention
 
 ```

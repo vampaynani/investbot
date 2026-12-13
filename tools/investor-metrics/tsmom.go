@@ -124,42 +124,12 @@ func ComputeTSMOM(obs []Observation) (TSMOMReport, error) {
 	report.FirstDate = sorted[0].Date.Format("2006-01-02")
 	report.LastDate = sorted[len(sorted)-1].Date.Format("2006-01-02")
 
-	// Step 1: last observation of each calendar month.
-	var months []monthClose
-	for _, o := range sorted {
-		m := monthClose{year: o.Date.Year(), month: o.Date.Month(), date: o.Date, close: o.Close}
-		if n := len(months); n > 0 && months[n-1].key() == m.key() {
-			months[n-1] = m
-		} else {
-			months = append(months, m)
-		}
-	}
-
-	// Exclude the in-progress month if the last date is not the last
-	// business day (Mon–Fri) of that month. Holidays are not modelled.
-	last := months[len(months)-1]
-	if !isLastWeekdayOfMonth(last.date) {
-		report.ExcludedMonth = last.label()
-		months = months[:len(months)-1]
-		report.Notes = append(report.Notes, fmt.Sprintf("month %s excluded as incomplete: last date %s is not the last weekday of that month (exchange holidays are not modelled)", last.label(), last.date.Format("2006-01-02")))
-	}
-	if len(months) == 0 {
-		return unavailable("no complete month available")
-	}
+	months, excluded, notes, reason := completeMonthlyCloses(sorted)
+	report.Notes = append(report.Notes, notes...)
+	report.ExcludedMonth = excluded
 	report.MonthsUsed = len(months)
-
-	// A missing calendar month stops the computation.
-	var missing []string
-	for i := 1; i < len(months); i++ {
-		for k := months[i-1].key() + 1; k < months[i].key(); k++ {
-			missing = append(missing, monthLabel(k))
-		}
-	}
-	if len(missing) > 0 {
-		return unavailable("missing calendar months with no observation: " + strings.Join(missing, ", "))
-	}
-	if len(months) < 14 {
-		return unavailable(fmt.Sprintf("need at least 14 complete monthly closes to compute the first ΔR (have %d)", len(months)))
+	if reason != "" {
+		return unavailable(reason)
 	}
 
 	// Steps 2-3: R(t) from index 12, ΔR(t) from index 13.
@@ -228,6 +198,48 @@ func ComputeTSMOM(obs []Observation) (TSMOMReport, error) {
 		report.Notes = append(report.Notes, "current signal unavailable: last complete month has no computable ΔR")
 	}
 	return report, nil
+}
+
+// completeMonthlyCloses reduces date-sorted observations to the last close of
+// each calendar month, drops the in-progress month, and reports why the series
+// cannot be used ("" when it can). Shared by ComputeTSMOM and the sweep.
+func completeMonthlyCloses(sorted []Observation) (months []monthClose, excluded string, notes []string, reason string) {
+	// Step 1: last observation of each calendar month.
+	for _, o := range sorted {
+		m := monthClose{year: o.Date.Year(), month: o.Date.Month(), date: o.Date, close: o.Close}
+		if n := len(months); n > 0 && months[n-1].key() == m.key() {
+			months[n-1] = m
+		} else {
+			months = append(months, m)
+		}
+	}
+
+	// Exclude the in-progress month if the last date is not the last
+	// business day (Mon–Fri) of that month. Holidays are not modelled.
+	last := months[len(months)-1]
+	if !isLastWeekdayOfMonth(last.date) {
+		excluded = last.label()
+		months = months[:len(months)-1]
+		notes = append(notes, fmt.Sprintf("month %s excluded as incomplete: last date %s is not the last weekday of that month (exchange holidays are not modelled)", last.label(), last.date.Format("2006-01-02")))
+	}
+	if len(months) == 0 {
+		return months, excluded, notes, "no complete month available"
+	}
+
+	// A missing calendar month stops the computation.
+	var missing []string
+	for i := 1; i < len(months); i++ {
+		for k := months[i-1].key() + 1; k < months[i].key(); k++ {
+			missing = append(missing, monthLabel(k))
+		}
+	}
+	if len(missing) > 0 {
+		return months, excluded, notes, "missing calendar months with no observation: " + strings.Join(missing, ", ")
+	}
+	if len(months) < 14 {
+		return months, excluded, notes, fmt.Sprintf("need at least 14 complete monthly closes to compute the first ΔR (have %d)", len(months))
+	}
+	return months, excluded, notes, ""
 }
 
 func totalReturnPct(growth *big.Rat) *big.Rat {
