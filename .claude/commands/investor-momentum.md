@@ -13,6 +13,8 @@ Esta cartera es una estrategia separada de las recomendaciones de `/investor-eva
 
 - **Momentum:** al cierre de cada mes se ordenan los tickers de `.investor_prices/` por el retorno de 12 meses, sin el mes más reciente: `Close(t-1)/Close(t-12) − 1`. Se toman los 5 mejores a partes iguales (20% cada uno) para el mes siguiente.
 - **Filtro de fundamentales:** un candidato solo puede entrar o quedarse si su registro `.investor_evaluator/<TICKER>.md` está vigente y su recomendación es `Strong Buy`, `Buy` o `Hold`. Se excluye con `Sell` o `Strong Sell`, o con un killer switch activo. El momentum decide el orden y los fundamentales vetan.
+- **Caso base débil:** un candidato apto tiene el caso base débil si el retorno total anualizado del escenario base a **5 años** de su registro es **menor a 8%** (el horizonte del perfil es 3 a 5 años; el valor de 3 años se informa como contexto). Si el registro no trae ese dato (`N/D`), se trata como débil: sin evidencia de un retorno atractivo no se prefiere. El umbral de 8% es una decisión de este comando, no sale de un backtest.
+- **Prioridad:** se llenan las 5 posiciones en dos niveles. Nivel A: aptos con caso base no débil, en orden de rank. Nivel B: aptos con caso base débil, en orden de rank, que solo entran para completar las posiciones que el nivel A no cubra. Un candidato del nivel B nunca desplaza a uno del nivel A, aunque tenga mejor momentum.
 - **Reemplazo:** un candidato excluido se reemplaza por el siguiente de la lista (`pool`). Si no quedan candidatos aptos, ese 20% queda en efectivo.
 - **Frecuencia:** un reajuste por mes. El mes de reajuste es el último mes cuyo último día hábil (lunes a viernes, sin feriados) ya pasó. Entre reajustes no se hace nada.
 
@@ -39,10 +41,11 @@ Según `status`:
 
 ## Paso 2: filtro de fundamentales
 
-1. Recorre `candidates` en orden de `rank` y busca 5 tickers aptos. Considera también los que tengan `currently_held: true`.
-2. Para cada uno, lee `.investor_evaluator/<TICKER>.md`. Usa la recomendación guardada si la próxima revisión no está vencida y no hay un killer switch activo.
+1. Recorre `candidates` en orden de `rank` y busca 5 tickers aptos, clasificándolos en nivel A o B según su caso base. Considera también los que tengan `currently_held: true`.
+2. Para cada uno, lee `.investor_evaluator/<TICKER>.md`. Usa la recomendación guardada si la próxima revisión no está vencida y no hay un killer switch activo. Toma de ese registro el retorno anualizado del escenario base a 5 años (y a 3 años como contexto) para decidir el nivel.
 3. Si falta el registro o está vencido, ejecuta una evaluación completa siguiendo `/investor-evaluate`, con un máximo de **5 evaluaciones por ejecución**. Se permiten más de 5 solo para candidatos cuya última recomendación guardada sea `Buy` o `Strong Buy`; los demás no pueden pasar del límite de 5. Evalúa en orden de rank. Un candidato que se quede sin evaluar por el límite no entra este mes. Indícalo y pasa al siguiente.
-4. No cambies la recomendación guardada a partir del momentum. Un puntaje alto no convierte un `Sell` en apto.
+4. Si con los nivel A del `pool` completas las 5 posiciones, los de nivel B no entran. Si el nivel A no alcanza, completa con nivel B en orden de rank y márcalos como «entra por falta de alternativa».
+5. No cambies la recomendación guardada a partir del momentum. Un puntaje alto no convierte un `Sell` en apto, y un caso base débil no cambia la recomendación guardada.
 
 ## Paso 3: registrar el plan
 
@@ -58,7 +61,7 @@ La herramienta rechaza tickers fuera de la lista del mes, duplicados o un segund
 
 Cuando hubo reajuste (`due`), presenta:
 
-- **Tabla de candidatos:** rank, ticker, momentum (`score_pct`), recomendación y fecha del registro, decisión (entra, se mantiene, sale, excluido o sin evaluar) y motivo.
+- **Tabla de candidatos:** rank, ticker, momentum (`score_pct`), recomendación y fecha del registro, retorno anualizado del caso base a 3 y 5 años, nivel (A o B), decisión (entra, entra por falta de alternativa, se mantiene, sale, excluido, desplazado o sin evaluar) y motivo.
 - **Cambios contra el plan anterior:** qué comprar, qué vender y qué mantener. El peso objetivo es 20% por posición y el efectivo es lo que no se asigne. No calcules cantidades ni montos salvo que el usuario dé el capital de esta cartera, y no lo guardes.
 - **Próximo reajuste:** fecha y días que faltan.
 - **Advertencias**, en una línea cada una:
