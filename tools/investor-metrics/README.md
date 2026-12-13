@@ -66,6 +66,19 @@ Herramienta de investigación: repite la regla TSMOM sobre todos los historiales
 
 Por umbral y periodo (`train` = `-from`..`-split`, `test` = después de `-split`, `all`) reporta: tickers evaluados (≥24 meses de decisión), cuántos tickers la regla supera a comprar y mantener, costo medio de esperar (cierre del siguiente mes `LARGO` / cierre del mes `FUERA` − 1, agrupado; solo busca el `LARGO` dentro del mismo periodo, y los meses `FUERA` sin `LARGO` posterior se cuentan aparte como `censored_waiting_cases`), tickers con costo ≤ 0, exposición media, retorno acumulado medio y mediano, y drawdown máximo medio de regla y buy-and-hold. Sin tickers válidos, los campos dicen `N/D`. Aritmética exacta, redondeo solo al mostrar. Un umbral elegido sobre datos ya vistos tiene sesgo de selección y de supervivencia.
 
+### Rotación por momentum (`momentum-rotation`)
+
+Backtest de investigación: cada mes ordena los tickers elegibles por `Close(t-skip)/Close(t-lookback) − 1`, compra los `top` con mayor puntaje a partes iguales para el mes siguiente y desempata por nombre. Lo compara contra la cartera equiponderada de todos los elegibles, rebalanceada cada mes. No forma parte de `/investor-evaluate`.
+
+```bash
+./investor-metrics momentum-rotation [-dir ../../.investor_prices] [-universe universo.csv] [-top 5] [-lookback 12] [-skip 1] [-absolute] [-cost-bps 0] [-from 2018-01] [-split 2022-06] [-detail]
+```
+
+- `-universe`: CSV `ticker,from,to` en `YYYY-MM` (`to` vacío = sigue en el índice). Un ticker solo es elegible en los meses en que pertenecía. Los miembros sin historial se listan en `tickers_skipped`. Sin este archivo el universo son todos los historiales guardados, elegidos con retrospectiva, y el reporte lo advierte: el resultado sobreestima lo que la regla habría ganado.
+- `-absolute`: si un seleccionado tiene puntaje ≤ 0 se queda en efectivo (momentum dual).
+- `-cost-bps`: costo por unidad de valor operado (compras + ventas; el primer mes compra desde efectivo).
+- Reporta entrenamiento, prueba y todo el periodo: retorno acumulado (exacto), anualizado y volatilidad (float64, por las raíces), drawdown máximo y rotación media; y la selección vigente para el mes siguiente.
+
 ## Folder convention
 
 ```

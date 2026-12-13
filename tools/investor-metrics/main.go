@@ -29,6 +29,12 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "momentum-rotation" {
+		if err := runRotation(os.Args[2:], os.Stdout); err != nil {
+			fatal(err)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "tsmom-sweep" {
 		if err := runSweep(os.Args[2:], os.Stdout); err != nil {
 			fatal(err)
