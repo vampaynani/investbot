@@ -29,6 +29,18 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "momentum-frequency" {
+		if err := runFrequency(os.Args[2:], os.Stdout); err != nil {
+			fatal(err)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "momentum-plan" {
+		if err := runMomentumPlan(os.Args[2:], time.Now().UTC(), os.Stdout); err != nil {
+			fatal(err)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "momentum-rotation" {
 		if err := runRotation(os.Args[2:], os.Stdout); err != nil {
 			fatal(err)

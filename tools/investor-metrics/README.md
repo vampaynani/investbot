@@ -79,6 +79,30 @@ Backtest de investigación: cada mes ordena los tickers elegibles por `Close(t-s
 - `-cost-bps`: costo por unidad de valor operado (compras + ventas; el primer mes compra desde efectivo).
 - Reporta entrenamiento, prueba y todo el periodo: retorno acumulado (exacto), anualizado y volatilidad (float64, por las raíces), drawdown máximo y rotación media; y la selección vigente para el mes siguiente.
 
+### Plan mensual de momentum (`momentum-plan`)
+
+Operación mensual de la rotación, usada por `/investor-momentum`. Calcula el mes de reajuste a partir de la fecha UTC: es el último mes cuyo último día hábil (lunes a viernes, sin feriados) ya pasó. Lo compara con `.investor_momentum/state.json` y devuelve `status`:
+
+- `not_due`: ya se registró el plan de ese mes. Da el próximo mes, su fecha de cierre y los días que faltan, sin leer precios.
+- `stale_data`: los precios guardados no llegan al cierre del mes de reajuste. Lista los tickers atrasados.
+- `due`: lista los candidatos ordenados por momentum (`-pool`, por defecto 10, más los que ya están en el plan) y marca el top N.
+- `committed`: con `-commit -holdings T1,...` guarda el plan del mes. Rechaza tickers fuera de la lista, duplicados, más de `-top` o un segundo registro en el mes sin `-force`.
+
+```bash
+./investor-metrics momentum-plan [-state ../../.investor_momentum/state.json] [-universe archivo.csv] [-top 5] [-pool 10] [-lookback 12] [-skip 1]
+./investor-metrics momentum-plan -commit -holdings MU,KO,...
+```
+
+El estado solo guarda mes, fecha y tickers; nunca cantidades. El filtro de fundamentales no está en la herramienta: lo aplica el evaluador antes de `-commit`.
+
+### Frecuencia de reajuste (`momentum-frequency`)
+
+Compara la rotación con reajuste semanal, quincenal y cada 4 semanas sobre cierres semanales (score `Close(w-4)/Close(w-52) − 1`, el mismo horizonte 12-1), más la referencia mensual de calendario de `momentum-rotation`. Para los ciclos de varias semanas corre todas las fases (offsets), porque la semana de inicio cambia el resultado, y resume media, mínimo y máximo por periodo y costo. El drawdown se mide en el camino de cada frecuencia: el mensual oculta caídas dentro del mes que el semanal sí registra.
+
+```bash
+./investor-metrics momentum-frequency [-steps 1,2,4] [-costs-bps 0,10,20] [-top 5] [-lookback-weeks 52] [-skip-weeks 4] [-from 2018-01] [-split 2022-06] [-detail]
+```
+
 ## Folder convention
 
 ```

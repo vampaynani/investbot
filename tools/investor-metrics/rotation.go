@@ -65,6 +65,8 @@ type RotationPerf struct {
 	VolatilityPct string `json:"annualized_volatility_pct"`
 	MaxDDPct      string `json:"max_drawdown_pct"`
 	TurnoverPct   string `json:"mean_monthly_turnover_pct,omitempty"`
+	annual        float64
+	turnoverMean  float64
 }
 
 type RotationPick struct {
@@ -128,7 +130,7 @@ type scored struct {
 }
 
 // rank returns the eligible tickers at month key, best score first.
-func rank(series []rotationSeries, spans map[string][]UniverseSpan, key, lookback, skip int, needNext bool) []scored {
+func rank(series []rotationSeries, spans map[string][]UniverseSpan, key, lookback, skip, next int) []scored {
 	var out []scored
 	for _, s := range series {
 		if !isMember(spans, s.ticker, key) {
@@ -138,7 +140,7 @@ func rank(series []rotationSeries, spans map[string][]UniverseSpan, key, lookbac
 		if c0 == nil || cs == nil || ct == nil {
 			continue
 		}
-		if needNext && s.close[key+1] == nil {
+		if next > 0 && s.close[key+next] == nil {
 			continue
 		}
 		q := new(big.Rat).Quo(cs, c0)
@@ -153,7 +155,7 @@ func rank(series []rotationSeries, spans map[string][]UniverseSpan, key, lookbac
 	return out
 }
 
-func perf(steps []rotationStep, pick func(rotationStep) *big.Rat, withTurnover bool) *RotationPerf {
+func perf(steps []rotationStep, pick func(rotationStep) *big.Rat, withTurnover bool, perYear float64) *RotationPerf {
 	if len(steps) == 0 {
 		return nil
 	}
@@ -184,12 +186,15 @@ func perf(steps []rotationStep, pick func(rotationStep) *big.Rat, withTurnover b
 	}
 	p := &RotationPerf{
 		CumulativePct: pct(growthPct(g)),
-		AnnualizedPct: fmtFloat2((math.Pow(gf, 12/n) - 1) * 100),
-		VolatilityPct: fmtFloat2(math.Sqrt(v/n) * math.Sqrt(12) * 100),
+		AnnualizedPct: fmtFloat2((math.Pow(gf, perYear/n) - 1) * 100),
+		VolatilityPct: fmtFloat2(math.Sqrt(v/n) * math.Sqrt(perYear) * 100),
 		MaxDDPct:      pct(maxDrawdown(curve)),
 	}
+	p.annual = (math.Pow(gf, perYear/n) - 1) * 100
 	if withTurnover {
-		p.TurnoverPct = pct(turn.Quo(turn, big.NewRat(int64(len(steps)), 1)))
+		turn.Quo(turn, big.NewRat(int64(len(steps)), 1))
+		p.TurnoverPct = pct(turn)
+		p.turnoverMean, _ = turn.Float64()
 	}
 	return p
 }
@@ -224,36 +229,10 @@ func ComputeRotation(histories map[string][]Observation, spans map[string][]Univ
 		rep.Universe = "point-in-time membership file"
 	}
 
-	names := make([]string, 0, len(histories))
-	for k := range histories {
-		names = append(names, k)
-	}
-	sort.Strings(names)
-	var series []rotationSeries
-	minKey, maxKey := math.MaxInt, math.MinInt
-	for _, name := range names {
-		obs := append([]Observation(nil), histories[name]...)
-		if len(obs) == 0 {
-			rep.Skipped = append(rep.Skipped, SweepSkip{name, "no price history"})
-			continue
-		}
-		sort.SliceStable(obs, func(i, j int) bool { return obs[i].Date.Before(obs[j].Date) })
-		months, _, _, reason := completeMonthlyCloses(obs)
-		if reason != "" && !strings.HasPrefix(reason, "need at least") {
-			rep.Skipped = append(rep.Skipped, SweepSkip{name, reason})
-			continue
-		}
-		cl := map[int]*big.Rat{}
-		for _, m := range months {
-			cl[m.key()] = m.close
-			minKey, maxKey = min(minKey, m.key()), max(maxKey, m.key())
-		}
-		if len(cl) == 0 {
-			rep.Skipped = append(rep.Skipped, SweepSkip{name, "no complete month"})
-			continue
-		}
-		series = append(series, rotationSeries{name, cl})
-		rep.Tickers = append(rep.Tickers, name)
+	series, minKey, maxKey, skipped := buildRotationSeries(histories)
+	rep.Skipped = append(rep.Skipped, skipped...)
+	for _, sr := range series {
+		rep.Tickers = append(rep.Tickers, sr.ticker)
 	}
 	if len(series) == 0 {
 		return rep, errors.New("no usable price histories")
@@ -274,77 +253,11 @@ func ComputeRotation(histories map[string][]Observation, spans map[string][]Univ
 		}
 	}
 
-	one := big.NewRat(1, 1)
-	byTicker := map[string]rotationSeries{}
-	for _, s := range series {
-		byTicker[s.ticker] = s
-	}
-	var steps []rotationStep
-	prev := map[string]*big.Rat{} // drifted weights after last month ("" = cash)
-	short := 0
+	var starts []int
 	for key := max(minKey, monthKey(p.From)); key < maxKey; key++ {
-		ranked := rank(series, spans, key, p.Lookback, p.Skip, true)
-		if len(ranked) == 0 {
-			continue
-		}
-		n := min(p.Top, len(ranked))
-		if n < p.Top {
-			short++
-		}
-		slot := big.NewRat(1, int64(n))
-		target := map[string]*big.Rat{}
-		st := rotationStep{key: key, eligible: len(ranked), strat: new(big.Rat), bench: new(big.Rat), turnover: new(big.Rat)}
-		ret := func(t string) *big.Rat {
-			s := byTicker[t]
-			r := new(big.Rat).Quo(s.close[key+1], s.close[key])
-			return r.Sub(r, one)
-		}
-		for _, sc := range ranked[:n] {
-			if p.Absolute && sc.score.Sign() <= 0 {
-				st.cash++
-				target[""] = new(big.Rat).Add(orZero(target[""]), slot)
-				continue
-			}
-			st.holdings = append(st.holdings, sc.ticker)
-			target[sc.ticker] = slot
-			st.strat.Add(st.strat, new(big.Rat).Mul(slot, ret(sc.ticker)))
-		}
-		for _, sc := range ranked {
-			st.bench.Add(st.bench, ret(sc.ticker))
-		}
-		st.bench.Quo(st.bench, big.NewRat(int64(len(ranked)), 1))
-		// Turnover against drifted previous weights; first month counts as buying from cash.
-		if len(prev) == 0 {
-			prev = map[string]*big.Rat{"": big.NewRat(1, 1)}
-		}
-		keys := map[string]bool{}
-		for k := range prev {
-			keys[k] = true
-		}
-		for k := range target {
-			keys[k] = true
-		}
-		for k := range keys {
-			if k == "" {
-				continue // traded value counts securities only
-			}
-			d := new(big.Rat).Sub(orZero(target[k]), orZero(prev[k]))
-			st.turnover.Add(st.turnover, d.Abs(d))
-		}
-		st.strat.Sub(st.strat, new(big.Rat).Mul(st.turnover, cost))
-		// Drift to end of month.
-		grow := new(big.Rat).Add(one, st.strat)
-		grow.Add(grow, new(big.Rat).Mul(st.turnover, cost)) // gross growth before cost
-		prev = map[string]*big.Rat{}
-		for k, w := range target {
-			v := new(big.Rat).Set(w)
-			if k != "" {
-				v.Mul(v, new(big.Rat).Add(one, ret(k)))
-			}
-			prev[k] = v.Quo(v, grow)
-		}
-		steps = append(steps, st)
+		starts = append(starts, key)
 	}
+	steps, short := simulateRotation(series, spans, starts, 1, p, cost)
 	if len(steps) == 0 {
 		return rep, errors.New("no decision month has enough history for the lookback")
 	}
@@ -371,8 +284,8 @@ func ComputeRotation(histories map[string][]Observation, spans map[string][]Univ
 		rp := RotationPeriod{Name: per.name, Months: len(sel)}
 		if len(sel) > 0 {
 			rp.Range = monthLabel(sel[0].key) + " .. " + monthLabel(sel[len(sel)-1].key)
-			rp.Strategy = perf(sel, func(s rotationStep) *big.Rat { return s.strat }, true)
-			rp.Bench = perf(sel, func(s rotationStep) *big.Rat { return s.bench }, false)
+			rp.Strategy = perf(sel, func(s rotationStep) *big.Rat { return s.strat }, true, 12)
+			rp.Bench = perf(sel, func(s rotationStep) *big.Rat { return s.bench }, false, 12)
 		} else {
 			rp.Range = "N/D"
 		}
@@ -380,7 +293,7 @@ func ComputeRotation(histories map[string][]Observation, spans map[string][]Univ
 	}
 
 	// Current selection: last complete month, no next close needed.
-	if cur := rank(series, spans, maxKey, p.Lookback, p.Skip, false); len(cur) > 0 {
+	if cur := rank(series, spans, maxKey, p.Lookback, p.Skip, 0); len(cur) > 0 {
 		n := min(p.Top, len(cur))
 		pick := &RotationPick{DecisionMonth: monthLabel(maxKey), AppliesTo: monthLabel(maxKey + 1), Eligible: len(cur)}
 		for _, sc := range cur[:n] {
@@ -510,4 +423,115 @@ func runRotation(args []string, stdout io.Writer) error {
 	enc := json.NewEncoder(stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(rep)
+}
+
+// buildRotationSeries turns raw histories into complete monthly closes keyed
+// by month. Tickers with gaps are skipped; short histories are kept (they just
+// never qualify for a long lookback).
+func buildRotationSeries(histories map[string][]Observation) (series []rotationSeries, minKey, maxKey int, skipped []SweepSkip) {
+	names := make([]string, 0, len(histories))
+	for k := range histories {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	minKey, maxKey = math.MaxInt, math.MinInt
+	for _, name := range names {
+		obs := append([]Observation(nil), histories[name]...)
+		if len(obs) == 0 {
+			skipped = append(skipped, SweepSkip{name, "no price history"})
+			continue
+		}
+		sort.SliceStable(obs, func(i, j int) bool { return obs[i].Date.Before(obs[j].Date) })
+		months, _, _, reason := completeMonthlyCloses(obs)
+		if reason != "" && !strings.HasPrefix(reason, "need at least") {
+			skipped = append(skipped, SweepSkip{name, reason})
+			continue
+		}
+		cl := map[int]*big.Rat{}
+		for _, m := range months {
+			cl[m.key()] = m.close
+			minKey, maxKey = min(minKey, m.key()), max(maxKey, m.key())
+		}
+		if len(cl) == 0 {
+			skipped = append(skipped, SweepSkip{name, "no complete month"})
+			continue
+		}
+		series = append(series, rotationSeries{name, cl})
+	}
+	return series, minKey, maxKey, skipped
+}
+
+// simulateRotation rebalances at each start key and holds until key+step.
+// Starts must be ascending and step apart for the turnover to be meaningful.
+func simulateRotation(series []rotationSeries, spans map[string][]UniverseSpan, starts []int, step int, p RotationParams, cost *big.Rat) (steps []rotationStep, short int) {
+	one := big.NewRat(1, 1)
+	byTicker := map[string]rotationSeries{}
+	for _, s := range series {
+		byTicker[s.ticker] = s
+	}
+	prev := map[string]*big.Rat{} // drifted weights after the last holding period ("" = cash)
+	for _, key := range starts {
+		ranked := rank(series, spans, key, p.Lookback, p.Skip, step)
+		if len(ranked) == 0 {
+			continue
+		}
+		n := min(p.Top, len(ranked))
+		if n < p.Top {
+			short++
+		}
+		slot := big.NewRat(1, int64(n))
+		target := map[string]*big.Rat{}
+		st := rotationStep{key: key, eligible: len(ranked), strat: new(big.Rat), bench: new(big.Rat), turnover: new(big.Rat)}
+		ret := func(t string) *big.Rat {
+			s := byTicker[t]
+			r := new(big.Rat).Quo(s.close[key+step], s.close[key])
+			return r.Sub(r, one)
+		}
+		for _, sc := range ranked[:n] {
+			if p.Absolute && sc.score.Sign() <= 0 {
+				st.cash++
+				target[""] = new(big.Rat).Add(orZero(target[""]), slot)
+				continue
+			}
+			st.holdings = append(st.holdings, sc.ticker)
+			target[sc.ticker] = slot
+			st.strat.Add(st.strat, new(big.Rat).Mul(slot, ret(sc.ticker)))
+		}
+		for _, sc := range ranked {
+			st.bench.Add(st.bench, ret(sc.ticker))
+		}
+		st.bench.Quo(st.bench, big.NewRat(int64(len(ranked)), 1))
+		// Turnover against drifted previous weights; first month counts as buying from cash.
+		if len(prev) == 0 {
+			prev = map[string]*big.Rat{"": big.NewRat(1, 1)}
+		}
+		keys := map[string]bool{}
+		for k := range prev {
+			keys[k] = true
+		}
+		for k := range target {
+			keys[k] = true
+		}
+		for k := range keys {
+			if k == "" {
+				continue // traded value counts securities only
+			}
+			d := new(big.Rat).Sub(orZero(target[k]), orZero(prev[k]))
+			st.turnover.Add(st.turnover, d.Abs(d))
+		}
+		st.strat.Sub(st.strat, new(big.Rat).Mul(st.turnover, cost))
+		// Drift to the end of the holding period.
+		grow := new(big.Rat).Add(one, st.strat)
+		grow.Add(grow, new(big.Rat).Mul(st.turnover, cost)) // gross growth before cost
+		prev = map[string]*big.Rat{}
+		for k, w := range target {
+			v := new(big.Rat).Set(w)
+			if k != "" {
+				v.Mul(v, new(big.Rat).Add(one, ret(k)))
+			}
+			prev[k] = v.Quo(v, grow)
+		}
+		steps = append(steps, st)
+	}
+	return steps, short
 }
