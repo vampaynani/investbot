@@ -39,7 +39,7 @@ Según `status`:
 
 1. Recorre `candidates` en orden de `rank` y busca 5 tickers aptos. Considera también los que tengan `currently_held: true`.
 2. Para cada uno, lee `.investor_evaluator/<TICKER>.md`. Usa la recomendación guardada si la próxima revisión no está vencida y no hay un killer switch activo.
-3. Si falta el registro o está vencido, ejecuta una evaluación completa siguiendo `/investor-evaluate`, con un máximo de **3 evaluaciones por ejecución**. Un candidato que se quede sin evaluar por el límite no entra este mes. Indícalo y pasa al siguiente.
+3. Si falta el registro o está vencido, ejecuta una evaluación completa siguiendo `/investor-evaluate`, con un máximo de **5 evaluaciones por ejecución**. Se permiten más de 5 solo para candidatos cuya última recomendación guardada sea `Buy` o `Strong Buy`; los demás no pueden pasar del límite de 5. Evalúa en orden de rank. Un candidato que se quede sin evaluar por el límite no entra este mes. Indícalo y pasa al siguiente.
 4. No cambies la recomendación guardada a partir del momentum. Un puntaje alto no convierte un `Sell` en apto.
 
 ## Paso 3: registrar el plan
