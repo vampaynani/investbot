@@ -41,7 +41,7 @@ func TestTSMOMKnownSeries(t *testing.T) {
 	type want struct{ month, r, d, sig, next string }
 	wants := []want{
 		{"2026-02", "14.71", "-3.29", "FUERA", "-1.63"},
-		{"2026-03", "18.81", "4.11", "FUERA", "7.44"},
+		{"2026-03", "18.81", "4.11", "LARGO", "7.44"},
 		{"2026-04", "17.14", "-1.67", "FUERA", "-1.54"},
 		{"2026-05", "13.08", "-4.06", "FUERA", "3.91"},
 		{"2026-06", "22.64", "9.56", "LARGO", "-1.50"},
@@ -56,10 +56,10 @@ func TestTSMOMKnownSeries(t *testing.T) {
 			t.Errorf("row %d = %+v, want %+v", i, got, w)
 		}
 	}
-	if rep.Rule.CumulativeReturnPct != "-1.50" || rep.BuyAndHold.CumulativeReturnPct != "6.50" {
+	if rep.Rule.CumulativeReturnPct != "5.82" || rep.BuyAndHold.CumulativeReturnPct != "6.50" {
 		t.Errorf("rule=%s buy&hold=%s", rep.Rule.CumulativeReturnPct, rep.BuyAndHold.CumulativeReturnPct)
 	}
-	if rep.Rule.Months != 5 || rep.Rule.LongMonths != 1 {
+	if rep.Rule.Months != 5 || rep.Rule.LongMonths != 2 {
 		t.Errorf("rule months=%d long=%d", rep.Rule.Months, rep.Rule.LongMonths)
 	}
 	if rep.Current == nil || rep.Current.DecisionMonth != "2026-07" || rep.Current.AppliesTo != "2026-08" || rep.Current.Signal != "FUERA" {
@@ -68,7 +68,7 @@ func TestTSMOMKnownSeries(t *testing.T) {
 }
 
 func TestTSMOMThresholdIsExact(t *testing.T) {
-	// R(t-1)=0 and R(t)=5.5 exactly at t=13 → ΔR = 5.5, which is not > 5.5.
+	// R(t-1)=0 and R(t)=2 exactly at t=13 → ΔR = 2, which is not > 2.
 	build := func(c11 string) []Observation {
 		c := make([]string, 15)
 		for i := range c {
@@ -77,17 +77,17 @@ func TestTSMOMThresholdIsExact(t *testing.T) {
 		c[11] = c11
 		return monthEnds(2025, time.January, c)
 	}
-	rep, err := ComputeTSMOM(build("105.5"))
-	if err != nil || rep.Rows[0].DeltaR != "5.50" || rep.Rows[0].Signal != "FUERA" {
+	rep, err := ComputeTSMOM(build("102"))
+	if err != nil || rep.Rows[0].DeltaR != "2.00" || rep.Rows[0].Signal != "FUERA" {
 		t.Fatalf("at threshold: %+v err=%v", rep.Rows, err)
 	}
-	rep, _ = ComputeTSMOM(build("105.51"))
+	rep, _ = ComputeTSMOM(build("102.01"))
 	if rep.Rows[0].Signal != "LARGO" {
 		t.Fatalf("just above threshold: %+v", rep.Rows[0])
 	}
-	// 5.504 displays as 5.50 but is above the threshold: comparison is exact.
-	rep, _ = ComputeTSMOM(build("105.504"))
-	if rep.Rows[0].DeltaR != "5.50" || rep.Rows[0].Signal != "LARGO" {
+	// 2.004 displays as 2.00 but is above the threshold: comparison is exact.
+	rep, _ = ComputeTSMOM(build("102.004"))
+	if rep.Rows[0].DeltaR != "2.00" || rep.Rows[0].Signal != "LARGO" {
 		t.Fatalf("rounded display must not affect the signal: %+v", rep.Rows[0])
 	}
 }
@@ -226,7 +226,7 @@ func TestRunTSMOMEndToEnd(t *testing.T) {
 		t.Fatal("output is not byte-identical across runs")
 	}
 	var rep TSMOMReport
-	if err := json.Unmarshal(out1.Bytes(), &rep); err != nil || rep.Rule == nil || rep.Rule.CumulativeReturnPct != "-1.50" {
+	if err := json.Unmarshal(out1.Bytes(), &rep); err != nil || rep.Rule == nil || rep.Rule.CumulativeReturnPct != "5.82" {
 		t.Fatalf("rep=%+v err=%v", rep, err)
 	}
 	if err := runTSMOM(nil, &out1); err == nil {

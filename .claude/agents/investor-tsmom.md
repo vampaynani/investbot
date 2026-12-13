@@ -29,7 +29,7 @@ cd tools/investor-metrics && go run . tsmom -file evals/<TICKER>_tsmom_prices_<Y
 - **Cierre mensual:** último dato de cada mes calendario. Se excluye el mes en curso si la última fecha no es el último día hábil (lunes a viernes) de ese mes; los feriados no se modelan.
 - **R(t)** = (Cierre(t−2) / Cierre(t−12) − 1) × 100; se omite el mes t−1.
 - **ΔR(t)** = R(t) − R(t−1).
-- **Señal:** `LARGO` para el mes t+1 si ΔR(t) > 5.5 puntos (comparación exacta, no sobre valores redondeados); si no, `FUERA` (efectivo). No hay posiciones cortas.
+- **Señal:** `LARGO` para el mes t+1 si ΔR(t) > 2 puntos (comparación exacta, no sobre valores redondeados); si no, `FUERA` (efectivo). No hay posiciones cortas.
 - **Resultado de la regla** = producto de (1 + retorno_posición/100) − 1, con retorno_posición = retorno del mes siguiente si `LARGO`, 0 si `FUERA`. **Comprar y mantener** sobre los mismos meses. Sin costos, comisiones ni impuestos.
 
 ## Salida

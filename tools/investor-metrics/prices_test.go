@@ -118,7 +118,7 @@ func TestTSMOMFromStoredTicker(t *testing.T) {
 		t.Fatal(err)
 	}
 	var rep TSMOMReport
-	if err := json.Unmarshal(out.Bytes(), &rep); err != nil || rep.Rule == nil || rep.Rule.CumulativeReturnPct != "-1.50" {
+	if err := json.Unmarshal(out.Bytes(), &rep); err != nil || rep.Rule == nil || rep.Rule.CumulativeReturnPct != "5.82" {
 		t.Fatalf("rep=%+v err=%v", rep, err)
 	}
 	if err := runTSMOM([]string{"-ticker", "NOPE", "-dir", store}, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "prices -ticker NOPE") {

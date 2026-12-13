@@ -19,7 +19,7 @@ import (
 //
 //	R(t)  = (Close(t-2) / Close(t-12) - 1) × 100        (month t-1 is skipped)
 //	ΔR(t) = R(t) - R(t-1)
-//	signal(t) = LONG for month t+1 if ΔR(t) > 5.5, otherwise OUT (cash)
+//	signal(t) = LONG for month t+1 if ΔR(t) > 2, otherwise OUT (cash)
 //
 // All arithmetic is exact (math/big rationals); values are rounded only when
 // rendered, to 2 decimals, half away from zero. The comparison with the
@@ -27,8 +27,8 @@ import (
 // positions, costs, commissions, or taxes.
 
 const (
-	tsmomThreshold = "5.5"
-	tsmomBasis     = "monthly close = last observation of each calendar month; R(t) = (C[t-2]/C[t-12]-1)×100; ΔR(t) = R(t)-R(t-1); LONG for month t+1 if ΔR(t) > 5.5 else OUT (0% return, no shorts); rule result and buy-and-hold are compounded over the same months that have a next-month close; exact rational arithmetic, rounded half away from zero to 2 decimals for display only; no costs, commissions, or taxes"
+	tsmomThreshold = "2"
+	tsmomBasis     = "monthly close = last observation of each calendar month; R(t) = (C[t-2]/C[t-12]-1)×100; ΔR(t) = R(t)-R(t-1); LONG for month t+1 if ΔR(t) > 2 else OUT (0% return, no shorts); rule result and buy-and-hold are compounded over the same months that have a next-month close; exact rational arithmetic, rounded half away from zero to 2 decimals for display only; no costs, commissions, or taxes"
 )
 
 // Observation is one raw (date, close) row.

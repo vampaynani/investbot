@@ -8,3 +8,5 @@ tools/investor-metrics/investor-metrics
 tools/investor-metrics/evals/
 # Claude Code: configuración local por usuario
 .claude/settings.local.json
+.DS_Store
+**/.DS_Store
